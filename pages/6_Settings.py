@@ -20,6 +20,11 @@ st.caption(
 current_limit = cost_guard.get_daily_limit_pkr()
 today_spend = cost_guard.get_today_spend_pkr()
 
+# Saved-message carried across the rerun after "Save limit" (Minor 1).
+if st.session_state.get("settings_saved_message"):
+    st.success(st.session_state["settings_saved_message"])
+    st.session_state["settings_saved_message"] = ""
+
 c1, c2 = st.columns(2)
 c1.metric("Today's AI spend (estimated)", f"Rs {today_spend:.2f}")
 c2.metric("Daily limit", f"Rs {current_limit:.0f}")
@@ -36,7 +41,10 @@ new_limit = st.number_input(
 if st.button("Save limit", use_container_width=True):
     try:
         saved = cost_guard.set_daily_limit_pkr(new_limit)
-        st.success(f"Daily limit Rs {saved:.0f} save ho gayi.")
+        # Rerun so the "Daily limit" metric above re-reads the saved value
+        # instead of showing the old one until a manual reload (QA, Minor 1).
+        st.session_state["settings_saved_message"] = f"Daily limit Rs {saved:.0f} save ho gayi."
+        st.rerun()
     except ValueError as exc:
         st.error(str(exc))
 

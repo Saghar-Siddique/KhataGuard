@@ -66,6 +66,33 @@ def list_customers():
     return get_all_customers()
 
 
+def rename_customer(customer_id, name, phone=None):
+    """
+    Rename a customer.
+
+    Same duplicate-name check as adding a customer: another customer
+    with the same name (case/space-insensitive) is rejected, keeping
+    your own name is allowed.
+    """
+
+    return update_customer(
+        customer_id,
+        name=name,
+        phone=phone,
+    )
+
+
+def remove_customer(customer_id, actor="owner"):
+    """
+    Delete a customer with no active transactions (QA 29 Nov 2026).
+
+    Refused when the customer still has live entries; the deletion is
+    recorded in the audit log.
+    """
+
+    return delete_customer(customer_id, actor=actor)
+
+
 def find_customer_by_name(name):
     """
     Find a customer using their name.

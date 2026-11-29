@@ -124,8 +124,16 @@ def get_customer_ledger(customer_id):
         for transaction in transactions:
 
             # Voided entries stay visible in the ledger (marked void)
-            # but never move the running balance (Issue #1).
+            # but never move the running balance (Issue #1). They keep
+            # their original debit/credit so what was voided stays visible
+            # at a glance (QA 29 Nov 2026, Minor 2).
             if transaction["voided"]:
+                if transaction["type"] == "sale":
+                    debit, credit = float(transaction["amount"]), 0.0
+                elif transaction["type"] == "payment":
+                    debit, credit = 0.0, float(transaction["amount"])
+                else:
+                    debit, credit = 0.0, 0.0
                 ledger.append(
                     {
                         "id": transaction["id"],
@@ -134,8 +142,8 @@ def get_customer_ledger(customer_id):
                         "amount": float(transaction["amount"]),
                         "description": transaction["description"],
                         "transaction_date": transaction["transaction_date"],
-                        "debit": 0.0,
-                        "credit": 0.0,
+                        "debit": debit,
+                        "credit": credit,
                         "balance": balance,
                         "voided": 1,
                         "voided_at": transaction["voided_at"],
