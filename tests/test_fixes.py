@@ -114,7 +114,7 @@ def test_parser_extracts_json_from_fenced_text():
         parser._extract_json("no json here")
 
 
-def test_clarification_question_reaches_user():
+def test_clarification_question_reaches_user(db):
     def fake_parser(text, api_key=None, model=None):
         return parser._validate_result(
             {"needs_clarification": True, "question": "Kis customer ka payment hai?"})
@@ -123,7 +123,7 @@ def test_clarification_question_reaches_user():
                                      api_key="k", text_model="m")
 
 
-def test_api_status_error_is_not_swallowed():
+def test_api_status_error_is_not_swallowed(db):
     class Boom(Exception):
         status_code = 429
     def fake_parser(text, api_key=None, model=None):

@@ -16,7 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.database import database
-from backend.features import media
+from backend.features import cost_guard, media
 
 
 @pytest.fixture
@@ -298,3 +298,25 @@ def test_statement_csv_accepts_opening_balance():
     }]
     csv_bytes = statement_csv("Ahmed", tx, opening_balance=4000)
     assert b"6,000.0" in csv_bytes or b"6000.0" in csv_bytes
+
+
+def test_failed_parse_is_logged_as_parse_failed(db):
+    """QA 29 Nov 2026 (Minor 5): a failed parse must leave a parse_failed
+    row (cost 0) in the usage log instead of vanishing."""
+
+    def failing_parser(text, api_key=None, model=None):
+        raise ValueError(
+            "Two amounts with no clear roles. Which amount is the sale "
+            "and which is the payment?"
+        )
+
+    with pytest.raises(media.MediaProcessingError, match="no clear roles"):
+        media.parse_many_with_existing_ai(
+            text="Ali ko 500 ki sale, Ahmed ko 300 ki sale",
+            parser=failing_parser, api_key="test-key", text_model="m",
+        )
+    rows = cost_guard.get_recent_usage(limit=5)
+    assert len(rows) == 1
+    assert rows[0]["kind"] == "parse_failed"
+    assert rows[0]["cost_pkr"] == 0.0
+    assert "no clear roles" in rows[0]["detail"]

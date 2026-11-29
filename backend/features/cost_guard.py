@@ -60,7 +60,7 @@ CHAT_FALLBACK_USD_PER_M_TOKENS = (0.075, 0.30)  # unknown model: gpt-oss-20b rat
 ASSUMED_AUDIO_KBPS = 128
 
 PKT = timezone(timedelta(hours=5))
-USAGE_KINDS = ("stt", "parse", "ocr", "cap_blocked")
+USAGE_KINDS = ("stt", "parse", "ocr", "cap_blocked", "parse_failed")
 
 
 class CostCapExceeded(RuntimeError):

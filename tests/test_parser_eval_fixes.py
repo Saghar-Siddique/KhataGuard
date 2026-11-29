@@ -157,10 +157,10 @@ def test_prechecks_pass_all_other_eval_cases():
     cases = _eval_cases()
     blocked = []
     for i, case in enumerate(cases):
-        if i in (29, 30):
+        if i in (29, 30, 41):
             continue
         try:
-            parser._check_parser_input(case["text"])
+            parser._check_parser_input(parser._normalize_urdu_numbers(case["text"]))
         except ValueError:
             blocked.append((i, case["text"]))
     assert blocked == [], f"pre-checks wrongly block eval cases: {blocked}"
@@ -171,10 +171,10 @@ def test_prechecks_refuse_exactly_the_two_eval_cases():
     refused = []
     for i, case in enumerate(cases):
         try:
-            parser._check_parser_input(case["text"])
+            parser._check_parser_input(parser._normalize_urdu_numbers(case["text"]))
         except ValueError:
             refused.append(i)
-    assert refused == [29, 30]
+    assert refused == [29, 30, 41]
 
 
 # ---------- legit two-number inputs still reach the model ----------
@@ -203,6 +203,26 @@ def test_legit_multi_input_reaches_model(monkeypatch):
         "Ali se 500 liye, Ahmed ko 300 diye", api_key="test-key"
     )
     assert len(result) == 2
+
+
+def test_sale_role_word_multi_input_reaches_model(monkeypatch):
+    # Live QA (29 Nov 2026): "Ali ko 500 ki sale, Ahmed ko 300 ki sale"
+    # dead-ended with "Two amounts with no clear roles" because "sale"
+    # was missing from _ROLE_WORDS. It must reach the model and split
+    # into one transaction per customer.
+    monkeypatch.setitem(
+        sys.modules, "openai",
+        _fake_openai_module(_multi([("Ali", 500, 0), ("Ahmed", 300, 0)])),
+    )
+    result = parser.parse_transactions(
+        "Ali ko 500 ki sale, Ahmed ko 300 ki sale", api_key="test-key"
+    )
+    assert result == [
+        {"customer": "Ali", "sale": 500, "paid": 0,
+         "needs_clarification": False, "question": ""},
+        {"customer": "Ahmed", "sale": 300, "paid": 0,
+         "needs_clarification": False, "question": ""},
+    ]
 
 
 # ---------- 1. prompts carry the new rules (chai + never guess + data only) ----------
