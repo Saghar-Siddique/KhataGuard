@@ -68,6 +68,24 @@ def set_drafts(source_text: str, source_kind: str) -> None:
     ]
 
 
+def _remember_clarification(source_text: str, source_kind: str, exc: Exception) -> None:
+    """Keep a failed parse around so the user can answer its question.
+
+    A clarification used to be a dead end on this page (the error showed,
+    with no way to reply). The stored text + question render as an answer
+    box below the tabs; answering re-parses the original text with the
+    answer appended. Empty source text (e.g. transcription itself failed)
+    stores nothing.
+    """
+    if not (source_text or "").strip():
+        return
+    st.session_state["p4_clarify"] = {
+        "text": source_text,
+        "kind": source_kind,
+        "question": str(exc) or "Transaction ki details clear nahi hain.",
+    }
+
+
 api_key = setting("GROQ_API_KEY")
 if not api_key:
     st.warning("Streamlit Secrets mein GROQ_API_KEY add karein. Manual database data ko yeh page change nahi karta.")
@@ -102,6 +120,7 @@ with voice_tab:
     left, right = st.columns(2)
     with left:
         if st.button("Process live recording", use_container_width=True, disabled=live_audio is None or not api_key or capped):
+            text = ""
             try:
                 with st.spinner("Voice transcribe aur parse ho rahi hai..."):
                     text = transcribe_audio(
@@ -116,9 +135,11 @@ with voice_tab:
                 st.success("Draft ready hai. Neeche verify karein.")
             except Exception as exc:
                 st.error(str(exc))
+                _remember_clarification(text, "voice", exc)
 
     with right:
         if st.button("Process uploaded audio", use_container_width=True, disabled=uploaded_audio is None or not api_key or capped):
+            text = ""
             try:
                 with st.spinner("Uploaded audio transcribe aur parse ho rahi hai..."):
                     text = transcribe_audio(
@@ -133,6 +154,7 @@ with voice_tab:
                 st.success("Draft ready hai. Neeche verify karein.")
             except Exception as exc:
                 st.error(str(exc))
+                _remember_clarification(text, "voice_upload", exc)
 
     st.text_area(
         "Transcript (read-only preview)",
@@ -157,6 +179,7 @@ with voice_tab:
             st.success("Draft ready hai. Neeche verify karein.")
         except Exception as exc:
             st.error(str(exc))
+            _remember_clarification(typed_text.strip(), "text", exc)
 
 with image_tab:
     st.subheader("Handwritten Khata Image → OCR → Existing AI Parser")
@@ -165,6 +188,7 @@ with image_tab:
     if image is not None:
         st.image(image, caption="Uploaded ledger page", width=500)
     if st.button("Read & understand image", use_container_width=True, disabled=image is None or not api_key or capped):
+        ocr_text = ""
         try:
             with st.spinner("Handwriting read aur transaction parse ho rahi hai..."):
                 ocr_text = ocr_handwritten_image(
@@ -178,6 +202,7 @@ with image_tab:
             st.success("Image draft ready hai. Neeche verify karein.")
         except Exception as exc:
             st.error(str(exc))
+            _remember_clarification(ocr_text, "image", exc)
 
     st.text_area(
         "OCR text (read-only preview)",
@@ -185,6 +210,30 @@ with image_tab:
         height=120,
         disabled=True,
     )
+
+clarify = st.session_state.get("p4_clarify")
+if clarify:
+    st.divider()
+    st.subheader("❓ Clarification chahiye")
+    st.warning(clarify["question"])
+    st.caption(f"Suna/parha gaya: {clarify['text']}")
+    answer = st.text_input(
+        "Jawab likhein (jaise: sale 3000 hai, payment 1000 hai)",
+        key="p4_clarify_answer",
+    )
+    c1, c2 = st.columns(2)
+    if c1.button("Jawab de kar dobara parse karein", use_container_width=True, disabled=not answer.strip()):
+        try:
+            with st.spinner("Dobara parse ho raha hai..."):
+                set_drafts(f"{clarify['text']} — {answer.strip()}", clarify["kind"])
+            st.session_state.pop("p4_clarify", None)
+            st.success("Draft ready hai. Neeche verify karein.")
+        except Exception as exc:
+            st.error(str(exc))
+            clarify["question"] = str(exc)
+            st.session_state["p4_clarify"] = clarify
+    if c2.button("Chhodein", use_container_width=True):
+        st.session_state.pop("p4_clarify", None)
 
 st.divider()
 st.subheader("✅ Verify before saving")

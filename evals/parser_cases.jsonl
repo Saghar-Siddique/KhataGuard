@@ -34,3 +34,9 @@
 {"text": "Ahmed ne 5000 ka saman liya aur 2000 de diye, Bilal ko 1200 ka saman diya, Sana ne 800 diye", "expected": [{"customer": "Ahmed", "sale": 5000, "paid": 2000}, {"customer": "Bilal", "sale": 1200, "paid": 0}, {"customer": "Sana", "sale": 0, "paid": 800}]}
 {"text": "Received 500 from Ali, sold goods worth 300 to Ahmed", "expected": [{"customer": "Ali", "sale": 0, "paid": 500}, {"customer": "Ahmed", "sale": 300, "paid": 0}]}
 {"text": "Usman ko 7500 ka maal diya, 7500 cash mil gaya, Hina ne 15000 ka kapra liya", "expected": [{"customer": "Usman", "sale": 7500, "paid": 7500}, {"customer": "Hina", "sale": 15000, "paid": 0}]}
+{"text": "احمد کو تین ہزار کی سیل کی ہزار مل گئے", "expected": {"customer": "احمد", "sale": 3000, "paid": 1000}}
+{"text": "بلال کو دس ہزار کی سیل کی پانچ ہزار مل گئے", "expected": {"customer": "بلال", "sale": 10000, "paid": 5000}}
+{"text": "حسن نے ڈھائی ہزار کا سامان لیا", "expected": {"customer": "حسن", "sale": 2500, "paid": 0}}
+{"text": "فاطمہ کو پانچ سو کی سیل کی", "expected": {"customer": "فاطمہ", "sale": 500, "paid": 0}}
+{"text": "احمد کو تین ہزار کی سیل کی ہزار مل گئے، بلال نے پانچ سو دیے", "expected": [{"customer": "احمد", "sale": 3000, "paid": 1000}, {"customer": "بلال", "sale": 0, "paid": 500}]}
+{"text": "احمد تین ہزار ہزار", "expected": "clarify"}

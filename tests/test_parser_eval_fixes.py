@@ -157,10 +157,10 @@ def test_prechecks_pass_all_other_eval_cases():
     cases = _eval_cases()
     blocked = []
     for i, case in enumerate(cases):
-        if i in (29, 30):
+        if i in (29, 30, 41):
             continue
         try:
-            parser._check_parser_input(case["text"])
+            parser._check_parser_input(parser._normalize_urdu_numbers(case["text"]))
         except ValueError:
             blocked.append((i, case["text"]))
     assert blocked == [], f"pre-checks wrongly block eval cases: {blocked}"
@@ -171,10 +171,10 @@ def test_prechecks_refuse_exactly_the_two_eval_cases():
     refused = []
     for i, case in enumerate(cases):
         try:
-            parser._check_parser_input(case["text"])
+            parser._check_parser_input(parser._normalize_urdu_numbers(case["text"]))
         except ValueError:
             refused.append(i)
-    assert refused == [29, 30]
+    assert refused == [29, 30, 41]
 
 
 # ---------- legit two-number inputs still reach the model ----------
