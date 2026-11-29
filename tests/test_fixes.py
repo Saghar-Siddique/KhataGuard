@@ -11,8 +11,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from backend.database import database
 from backend.core import (
     create_customer, find_customer_by_name, record_sale, record_payment, list_customers,
+    remove_customer, rename_customer,
 )
-from backend.database.customers import update_customer
+from backend.database.audit import get_audit_log
+from backend.database.customers import get_customer, update_customer
+from backend.database.transactions import add_transaction, void_transaction
 from backend.features.matching import rank_customers, score_names
 from backend.features.integration import save_confirmed_transaction
 from backend.features import media
@@ -153,3 +156,54 @@ def test_vision_retries_without_reasoning_params_and_strips_think(monkeypatch):
     assert out == "Ali 500"
     assert len(calls) == 2 and "reasoning_effort" not in calls[1]
     assert all(c["max_completion_tokens"] < 1000 for c in calls)
+
+
+# ---------- customer delete / rename (QA 29 Nov 2026, Minor 3) ----------
+
+def test_delete_customer_blocked_with_active_transactions(db):
+    cid = create_customer("Ahmed")
+    add_transaction(cid, "sale", 5000)
+    with pytest.raises(ValueError, match="active transactions"):
+        remove_customer(cid)
+    assert get_customer(cid) is not None
+
+
+def test_delete_customer_allowed_after_void_and_audited(db):
+    from backend.database.transactions import get_transaction
+
+    cid = create_customer("Ahmed")
+    tx_id = add_transaction(cid, "sale", 5000)
+    void_transaction(tx_id)
+    remove_customer(cid)
+    assert get_customer(cid) is None
+    # The voided row goes with the customer (ON DELETE RESTRICT), but its
+    # history survives in the audit log: add + void + delete_customer.
+    assert get_transaction(tx_id) is None
+    rows = [dict(r) for r in get_audit_log(limit=10)]
+    assert any(
+        r["action"] == "delete_customer" and r["customer_id"] == cid for r in rows
+    )
+    assert any(
+        r["action"] == "void" and r["transaction_id"] == tx_id for r in rows
+    )
+    assert any(
+        r["action"] == "add" and r["transaction_id"] == tx_id for r in rows
+    )
+
+
+def test_delete_missing_customer_rejected(db):
+    with pytest.raises(ValueError, match="not found"):
+        remove_customer(9999)
+
+
+def test_rename_customer_duplicate_rejected_and_ok(db):
+    a = create_customer("Ali")
+    b = create_customer("Bilal")
+    with pytest.raises(ValueError, match="already exists"):
+        rename_customer(b, "ali")
+    rename_customer(b, "Bilal Ahmed", "03001234567")
+    renamed = get_customer(b)
+    assert renamed["name"] == "Bilal Ahmed"
+    assert renamed["phone"] == "03001234567"
+    rename_customer(a, "ALI")  # keeping own name (case change) is allowed
+    assert get_customer(a)["name"] == "ALI"

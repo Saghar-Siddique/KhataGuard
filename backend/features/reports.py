@@ -35,6 +35,21 @@ def _row_dict(row: Any) -> dict[str, Any]:
         return {key: getattr(row, key) for key in dir(row) if not key.startswith("_")}
 
 
+def _active(rows: Iterable[Any]) -> list[dict[str, Any]]:
+    """Non-voided rows only (QA 29 Nov 2026, Major 1).
+
+    Voided entries stay in the ledger as a record but must never move a
+    balance or total — Dashboard/Ledger already exclude them; Reports did
+    not, so it showed Payments Rs 6,000 (incl. a voided 4,000) and a
+    Recovery Rate of 120% after voids. Rows without a 'voided' key
+    (e.g. old exports) count as active.
+    """
+    return [
+        row for row in (_row_dict(item) for item in rows)
+        if not int(row.get("voided", 0) or 0)
+    ]
+
+
 def _to_date(value: Any) -> date:
     text = str(value or "").strip()
     if not text:
@@ -56,6 +71,8 @@ def filter_transactions(
     rows = []
     for raw in transactions:
         row = _row_dict(raw)
+        if int(row.get("voided", 0) or 0):
+            continue
         if customer_id is not None and int(row["customer_id"]) != int(customer_id):
             continue
         tx_date = _to_date(row["transaction_date"])
@@ -75,7 +92,7 @@ def build_dashboard_metrics(
     transactions: Iterable[Any],
 ) -> dict[str, Any]:
     summaries = [dict(item) for item in customer_summaries]
-    tx_rows = [_row_dict(row) for row in transactions]
+    tx_rows = _active(transactions)
     total_sales = sum(float(r["amount"]) for r in tx_rows if r.get("type") == "sale")
     total_received = sum(float(r["amount"]) for r in tx_rows if r.get("type") == "payment")
     total_receivables = sum(max(0.0, float(c.get("outstanding", 0))) for c in summaries)
@@ -97,7 +114,7 @@ def build_customer_insights(
     limit: int = 5,
 ) -> dict[str, Any]:
     summaries = [dict(item) for item in customer_summaries]
-    tx_rows = [_row_dict(row) for row in transactions]
+    tx_rows = _active(transactions)
     counts = Counter(int(r["customer_id"]) for r in tx_rows)
     names = {int(c["id"]): c["name"] for c in summaries}
 
@@ -131,7 +148,7 @@ def build_customer_insights(
 
 def daily_sales_payments(transactions: Iterable[Any]) -> list[dict[str, Any]]:
     grouped: dict[str, dict[str, float]] = defaultdict(lambda: {"sale": 0.0, "payment": 0.0})
-    for raw in transactions:
+    for raw in _active(transactions):
         row = _row_dict(raw)
         day = _to_date(row["transaction_date"]).isoformat()
         tx_type = row.get("type")
@@ -230,7 +247,7 @@ def statement_rows(
     """Build statement rows starting from the balance before the selected range."""
     balance = float(opening_balance)
     rows: list[dict[str, Any]] = []
-    for raw in transactions:
+    for raw in _active(transactions):
         row = _row_dict(raw)
         amount = float(row["amount"])
         if row.get("type") == "sale":

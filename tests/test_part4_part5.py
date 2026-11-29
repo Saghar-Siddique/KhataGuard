@@ -298,3 +298,44 @@ def test_statement_csv_accepts_opening_balance():
     }]
     csv_bytes = statement_csv("Ahmed", tx, opening_balance=4000)
     assert b"6,000.0" in csv_bytes or b"6000.0" in csv_bytes
+
+
+def test_reports_exclude_voided_transactions():
+    """QA 29 Nov 2026 (Major 1): Reports counted voided entries — after
+    voiding a Rs 4,000 payment it still showed Payments Received Rs 6,000
+    and Recovery Rate 120%, while Dashboard/Ledger showed Rs 0.00. Every
+    Reports aggregate must exclude voided transactions."""
+    summaries, tx = sample_data()
+    tx = tx + [
+        {"id": 5, "customer_id": 1, "customer_name": "Ahmed", "type": "sale", "amount": 4000,
+         "description": "Voided sale", "transaction_date": "2026-09-04 10:00:00", "voided": 1},
+        {"id": 6, "customer_id": 2, "customer_name": "Ali", "type": "payment", "amount": 4000,
+         "description": "Voided payment", "transaction_date": "2026-09-04 11:00:00", "voided": 1},
+    ]
+    metrics = build_dashboard_metrics(summaries, tx)
+    assert metrics["total_sales"] == 9000.0
+    assert metrics["total_received"] == 6000.0
+    assert metrics["recovery_rate"] == pytest.approx(66.6666666667)
+    assert metrics["active_customers"] == 2
+    insights = build_customer_insights(summaries, tx)
+    assert insights["most_frequent"][0] == {"id": 1, "name": "Ahmed", "transactions": 2}
+    assert insights["recovery_rate"] == pytest.approx(66.6666666667)
+    assert len(daily_sales_payments(tx)) == 3
+    assert len(filter_transactions(tx, customer_id=1)) == 2
+
+    # Statement rows: a lone voided sale must not move the balance.
+    from backend.features.reports import statement_rows
+
+    rows, closing = statement_rows(
+        [
+            {"id": 1, "customer_id": 1, "type": "sale", "amount": 5000,
+             "description": "Sale", "transaction_date": "2026-09-01 10:00:00"},
+            {"id": 2, "customer_id": 1, "type": "payment", "amount": 2000,
+             "description": "Cash", "transaction_date": "2026-09-02 10:00:00"},
+            {"id": 5, "customer_id": 1, "type": "sale", "amount": 4000,
+             "description": "Voided sale", "transaction_date": "2026-09-04 10:00:00", "voided": 1},
+        ],
+        opening_balance=0.0,
+    )
+    assert len(rows) == 2
+    assert closing == 3000

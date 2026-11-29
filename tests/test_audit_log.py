@@ -171,10 +171,12 @@ def test_void_restores_balance_and_keeps_row(db):
     assert row["voided_at"] is not None
 
     # Ledger still shows the entry, flagged void, balance untouched by it.
+    # The voided row keeps its original debit so what was voided stays
+    # visible at a glance (QA 29 Nov 2026, Minor 2).
     ledger = get_customer_ledger(customer_id)
     assert len(ledger) == 1
     assert ledger[0]["voided"] == 1
-    assert ledger[0]["debit"] == 0
+    assert ledger[0]["debit"] == 5000
     assert ledger[0]["balance"] == 0
 
 
