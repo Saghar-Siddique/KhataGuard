@@ -202,7 +202,7 @@ def test_media_parse_many_single_dict_wraps_to_one_item():
     assert len(out) == 1 and out[0].customer == "Ali"
 
 
-def test_media_parse_many_clarification_reaches_user():
+def test_media_parse_many_clarification_reaches_user(db):
     def fake_parser(text, api_key=None, model=None):
         raise ValueError("Kis customer ke kitne paise hain?")
 

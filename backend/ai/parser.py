@@ -168,7 +168,7 @@ def _check_input_safety(text: str) -> None:
 # no number has a role and the input is ambiguous by construction.
 _ROLE_WORDS = frozenset([
     "liya", "liye", "diya", "diye", "wasool", "mil", "paid",
-    "received", "sold", "took", "bought", "purchase", "advance", "udhaar",
+    "received", "sold", "sale", "sales", "took", "bought", "purchase", "advance", "udhaar",
     "saman", "maal", "kapra", "doodh", "chai", "khaya", "pi", "piya",
     "kharida", "becha", "hazar", "sau", "rupe", "rupay", "rs", "cash",
     "wapas", "discount",

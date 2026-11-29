@@ -205,6 +205,26 @@ def test_legit_multi_input_reaches_model(monkeypatch):
     assert len(result) == 2
 
 
+def test_sale_role_word_multi_input_reaches_model(monkeypatch):
+    # Live QA (29 Nov 2026): "Ali ko 500 ki sale, Ahmed ko 300 ki sale"
+    # dead-ended with "Two amounts with no clear roles" because "sale"
+    # was missing from _ROLE_WORDS. It must reach the model and split
+    # into one transaction per customer.
+    monkeypatch.setitem(
+        sys.modules, "openai",
+        _fake_openai_module(_multi([("Ali", 500, 0), ("Ahmed", 300, 0)])),
+    )
+    result = parser.parse_transactions(
+        "Ali ko 500 ki sale, Ahmed ko 300 ki sale", api_key="test-key"
+    )
+    assert result == [
+        {"customer": "Ali", "sale": 500, "paid": 0,
+         "needs_clarification": False, "question": ""},
+        {"customer": "Ahmed", "sale": 300, "paid": 0,
+         "needs_clarification": False, "question": ""},
+    ]
+
+
 # ---------- 1. prompts carry the new rules (chai + never guess + data only) ----------
 
 def _prompt_sent(monkeypatch, fn, text):

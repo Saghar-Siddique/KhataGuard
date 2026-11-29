@@ -53,6 +53,17 @@ def _record_parse_usage(call_id_before: int, usage_connection: Any = None) -> No
         pass
 
 
+def _record_parse_failure(exc: BaseException, call_id_before: int, usage_connection: Any = None) -> None:
+    """Log a failed parse attempt (QA 29 Nov 2026): kind 'parse_failed',
+    cost 0, with the failure message, so failed attempts are visible in
+    the Settings usage log instead of vanishing. If a Groq call was
+    actually made before the failure, its real cost is recorded as a
+    'parse' row first, so spend is not understated. Best-effort: logging
+    must never change the error the caller sees."""
+    _record_parse_usage(call_id_before, usage_connection)
+    _record_usage_best_effort("parse_failed", 0.0, str(exc)[:300], usage_connection)
+
+
 def _parse_call_id() -> int:
     try:
         from backend.ai import parser as parser_module
@@ -439,14 +450,17 @@ def parse_with_existing_ai(
             api_key=api_key,
             model=text_model,
         )
-    except MediaProcessingError:
+    except MediaProcessingError as exc:
+        _record_parse_failure(exc, call_id_before, usage_connection)
         raise
     except ValueError as exc:
         # Parser's own user-facing messages (e.g. its clarification question) must not be hidden.
+        _record_parse_failure(exc, call_id_before, usage_connection)
         raise MediaProcessingError(str(exc) or "Transaction ki details clear nahi hain.") from exc
     except Exception as exc:
         status = getattr(exc, "status_code", None)
         detail = str(exc)[:300]
+        _record_parse_failure(exc, call_id_before, usage_connection)
         if isinstance(status, int):
             raise MediaProcessingError(_groq_error_message(status, detail, "AI parser")) from exc
         raise MediaProcessingError(f"AI parser failed ({type(exc).__name__}): {detail}") from exc
@@ -479,14 +493,17 @@ def parse_many_with_existing_ai(
             api_key=api_key,
             model=text_model,
         )
-    except MediaProcessingError:
+    except MediaProcessingError as exc:
+        _record_parse_failure(exc, call_id_before, usage_connection)
         raise
     except ValueError as exc:
         # Parser's own user-facing messages (e.g. its clarification question) must not be hidden.
+        _record_parse_failure(exc, call_id_before, usage_connection)
         raise MediaProcessingError(str(exc) or "Transaction ki details clear nahi hain.") from exc
     except Exception as exc:
         status = getattr(exc, "status_code", None)
         detail = str(exc)[:300]
+        _record_parse_failure(exc, call_id_before, usage_connection)
         if isinstance(status, int):
             raise MediaProcessingError(_groq_error_message(status, detail, "AI parser")) from exc
         raise MediaProcessingError(f"AI parser failed ({type(exc).__name__}): {detail}") from exc

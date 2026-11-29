@@ -172,14 +172,23 @@ with voice_tab:
         height=80,
         key="p4_typed_text",
     )
-    if st.button("Parse typed text", use_container_width=True, disabled=not typed_text.strip() or not api_key):
-        try:
-            with st.spinner("Text parse ho raha hai..."):
-                set_drafts(typed_text.strip(), "text")
-            st.success("Draft ready hai. Neeche verify karein.")
-        except Exception as exc:
-            st.error(str(exc))
-            _remember_clarification(typed_text.strip(), "text", exc)
+    # Do NOT disable this button on the text area's value: Streamlit only
+    # syncs a text area on Ctrl+Enter, so a disabled button could never be
+    # clicked to submit freshly typed text (QA 29 Nov 2026). Clicking the
+    # button reruns the script and syncs the current text into session
+    # state, so read it there; empty text is rejected in the handler.
+    if st.button("Parse typed text", use_container_width=True, disabled=not api_key):
+        text = (st.session_state.get("p4_typed_text") or typed_text or "").strip()
+        if not text:
+            st.error("Pehle transaction likhein.")
+        else:
+            try:
+                with st.spinner("Text parse ho raha hai..."):
+                    set_drafts(text, "text")
+                st.success("Draft ready hai. Neeche verify karein.")
+            except Exception as exc:
+                st.error(str(exc))
+                _remember_clarification(text, "text", exc)
 
 with image_tab:
     st.subheader("Handwritten Khata Image → OCR → Existing AI Parser")

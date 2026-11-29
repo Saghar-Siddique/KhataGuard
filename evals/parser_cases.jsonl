@@ -40,3 +40,4 @@
 {"text": "فاطمہ کو پانچ سو کی سیل کی", "expected": {"customer": "فاطمہ", "sale": 500, "paid": 0}}
 {"text": "احمد کو تین ہزار کی سیل کی ہزار مل گئے، بلال نے پانچ سو دیے", "expected": [{"customer": "احمد", "sale": 3000, "paid": 1000}, {"customer": "بلال", "sale": 0, "paid": 500}]}
 {"text": "احمد تین ہزار ہزار", "expected": "clarify"}
+{"text": "Ali ko 500 ki sale, Ahmed ko 300 ki sale", "expected": [{"customer": "Ali", "sale": 500, "paid": 0}, {"customer": "Ahmed", "sale": 300, "paid": 0}]}
